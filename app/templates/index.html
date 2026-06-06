@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>YouTube Summarizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    * { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-[#0f0f0f] min-h-screen text-white flex flex-col items-center px-4 py-12">
+
+  <!-- Header -->
+  <div class="mb-10 text-center">
+    <div class="flex items-center justify-center gap-3 mb-3">
+      <div class="bg-red-600 rounded-xl p-2">
+        <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M23.498 6.186a2.994 2.994 0 0 0-2.107-2.117C19.379 3.5 12 3.5 12 3.5s-7.379 0-9.391.569A2.994 2.994 0 0 0 .502 6.186C0 8.207 0 12 0 12s0 3.793.502 5.814a2.994 2.994 0 0 0 2.107 2.117C4.621 20.5 12 20.5 12 20.5s7.379 0 9.391-.569a2.994 2.994 0 0 0 2.107-2.117C24 15.793 24 12 24 12s0-3.793-.502-5.814zM9.75 15.5v-7l6.5 3.5-6.5 3.5z"/>
+        </svg>
+      </div>
+      <h1 class="text-3xl font-bold tracking-tight">YouTube Summarizer</h1>
+    </div>
+    <p class="text-zinc-400 text-sm">Cole o ID de um vídeo do YouTube e receba um resumo gerado por IA</p>
+  </div>
+
+  <!-- Card -->
+  <div class="w-full max-w-2xl bg-[#1a1a1a] border border-zinc-800 rounded-2xl p-8 shadow-xl mb-8">
+
+    <!-- Input -->
+    <div class="mb-6">
+      <label class="block text-sm font-medium text-zinc-300 mb-2">ID do Vídeo</label>
+      <div class="flex gap-3">
+        <input
+          id="videoId"
+          type="text"
+          placeholder="Ex: Cole o URL do video aqui"
+          class="flex-1 bg-[#0f0f0f] border border-zinc-700 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-blue-500 transition"
+        />
+        <button
+          onclick="summarize()"
+          id="btn"
+          class="bg-blue-600 hover:bg-blue-500 transition text-white text-sm font-semibold px-6 py-3 rounded-xl"
+        >
+          Resumir
+        </button>
+      </div>
+
+    <!-- Loading -->
+    <div id="loading" class="hidden flex items-center gap-3 text-zinc-400 text-sm mb-4">
+      <svg class="animate-spin w-4 h-4 text-blue-500" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+      </svg>
+      Gerando resumo com IA...
+    </div>
+
+    <!-- Error -->
+    <div id="error" class="hidden bg-red-900/30 border border-red-700 text-red-400 text-sm rounded-xl px-4 py-3 mb-4"></div>
+
+    <!-- Result -->
+    <div id="result" class="hidden">
+      <div class="flex items-center gap-2 mb-3">
+        <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+        <span class="text-sm font-medium text-zinc-300">Resumo gerado</span>
+      </div>
+      <div id="summary" class="bg-[#0f0f0f] border border-zinc-800 rounded-xl p-5 text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap"></div>
+    </div>
+
+  </div>
+
+  <!-- History -->
+  <div class="w-full max-w-2xl">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-semibold text-zinc-200">Histórico</h2>
+      <button onclick="loadHistory()" class="text-xs text-zinc-500 hover:text-zinc-300 transition">Atualizar</button>
+    </div>
+    <div id="history" class="space-y-4"></div>
+  </div>
+
+  <!-- Footer -->
+  <p class="mt-12 text-zinc-600 text-xs">Powered by <span class="text-zinc-400">Groq + LLaMA</span> · Built with <span class="text-zinc-400">FastAPI</span></p>
+
+  <script>
+    async function summarize() {
+      const videoId = document.getElementById('videoId').value.trim();
+      const btn = document.getElementById('btn');
+      const loading = document.getElementById('loading');
+      const error = document.getElementById('error');
+      const result = document.getElementById('result');
+      const summary = document.getElementById('summary');
+
+      if (!videoId) {
+        error.textContent = 'Por favor, insira o ID do vídeo.';
+        error.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Gerando...';
+      loading.classList.remove('hidden');
+      error.classList.add('hidden');
+      result.classList.add('hidden');
+
+      try {
+        const res = await fetch('/summarize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ video_id: videoId })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.detail || 'Erro ao gerar resumo');
+
+        summary.textContent = data.summary;
+        result.classList.remove('hidden');
+        loadHistory();
+      } catch (err) {
+        error.textContent = err.message;
+        error.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Resumir';
+        loading.classList.add('hidden');
+      }
+    }
+
+    async function loadHistory() {
+      const container = document.getElementById('history');
+      try {
+        const res = await fetch('/history');
+        const data = await res.json();
+
+        if (data.length === 0) {
+          container.innerHTML = '<p class="text-zinc-600 text-sm">Nenhum resumo ainda.</p>';
+          return;
+        }
+
+        container.innerHTML = data.map(item => `
+          <div class="bg-[#1a1a1a] border border-zinc-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-mono text-blue-400 bg-blue-900/20 px-2 py-1 rounded-lg">${item.video_id}</span>
+              <span class="text-xs text-zinc-600">${new Date(item.created_at).toLocaleString('pt-BR')}</span>
+            </div>
+            <p class="text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap">${item.summary}</p>
+          </div>
+        `).join('');
+      } catch (err) {
+        container.innerHTML = '<p class="text-red-400 text-sm">Erro ao carregar histórico.</p>';
+      }
+    }
+
+    document.getElementById('videoId').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') summarize();
+    });
+
+    loadHistory();
+  </script>
+
+</body>
+</html>
